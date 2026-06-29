@@ -66,10 +66,8 @@
                         </a>
                         <button
                             type="submit"
-                            id="confirm-payment-btn"
                             class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-indigo-500 hover:shadow-sky-500/35"
                         >
-
                             {{ __('confirm_payment') }}
                         </button>
                     </div>

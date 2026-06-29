@@ -127,13 +127,8 @@ class BookingController extends Controller
             ])->withInput();
         }
 
-        $allowedBookings = $request->session()->get('allowed_bookings', []);
-        $allowedBookings[] = (int) $booking->id;
-        $request->session()->put('allowed_bookings', array_unique($allowedBookings));
-
         return redirect()
             ->route('bookings.payment', [
-
                 'flightSchedule' => $flightSchedule->id,
                 'booking_id' => $booking->id,
                 'seat_class' => $validated['seat_class'],
@@ -246,12 +241,7 @@ class BookingController extends Controller
             ])->withInput();
         }
 
-        $allowedBookings = $request->session()->get('allowed_bookings', []);
-        $allowedBookings[] = (int) $bookingId;
-        $request->session()->put('allowed_bookings', array_unique($allowedBookings));
-
         $booking = \App\Models\Booking::with([
-
             'flightSchedule.airline',
             'passengers' => static fn ($query) => $query->orderBy('id'),
             'tickets' => static fn ($query) => $query->orderBy('id'),
@@ -289,15 +279,10 @@ class BookingController extends Controller
     {
         $this->applyLocale($request);
 
-        // Ensure booking is paid and belongs to user (Insecure Direct Object Reference (IDOR) prevention)
-        $allowedBookings = $request->session()->get('allowed_bookings', []);
+        // Ensure booking is paid and belongs to user (in real app, add auth check)
         if ($booking->status !== 'paid') {
             abort(403, 'Booking not paid');
         }
-        if (!in_array((int) $booking->id, $allowedBookings, true)) {
-            abort(403, 'Unauthorized access to this e-ticket.');
-        }
-
 
         $booking->load([
             'flightSchedule.airline',
@@ -312,81 +297,8 @@ class BookingController extends Controller
         return $pdf->download('e-ticket-' . $booking->booking_code . '.pdf');
     }
 
-    public function showRescheduleForm(Request $request, Booking $booking): View|RedirectResponse
-    {
-        $this->applyLocale($request);
-
-        $booking->load(['flightSchedule.airline', 'passengers']);
-
-        if ($booking->status !== 'paid') {
-            return redirect()->route('flights.search')->withErrors([
-                'reschedule' => 'Only paid bookings can be rescheduled.'
-            ]);
-        }
-
-        $departureDateTime = \Illuminate\Support\Carbon::parse(
-            $booking->flightSchedule->departure_date->toDateString() . ' ' . $booking->flightSchedule->departure_time
-        );
-        if (now()->greaterThanOrEqualTo($departureDateTime)) {
-            return redirect()->route('flights.search')->withErrors([
-                'reschedule' => 'Cannot reschedule a flight that has already departed.'
-            ]);
-        }
-
-        $alternativeSchedules = $this->bookingService->getAlternativeSchedulesForBooking((int) $booking->id);
-
-        return view('bookings.reschedule', [
-            'booking' => $booking,
-            'alternativeSchedules' => $alternativeSchedules,
-        ]);
-    }
-
-    public function reschedule(Request $request, Booking $booking): RedirectResponse
-    {
-        $this->applyLocale($request);
-
-        $request->validate([
-            'new_flight_schedule_id' => 'required|integer|exists:flight_schedules,id',
-        ]);
-
-        try {
-            $newFlightScheduleId = (int) $request->input('new_flight_schedule_id');
-            $this->bookingService->rescheduleBooking((int) $booking->id, $newFlightScheduleId);
-        } catch (\Throwable $exception) {
-            return redirect()->back()->withErrors([
-                'reschedule' => $exception->getMessage(),
-            ]);
-        }
-
-        return redirect()
-            ->route('bookings.success', ['booking' => $booking->id])
-            ->with('booking_success', 'Jadwal penerbangan Anda berhasil di-reschedule.');
-    }
-
-    public function success(Request $request, Booking $booking): View|RedirectResponse
-    {
-        $this->applyLocale($request);
-
-        if ($booking->status !== 'paid') {
-            return redirect()->route('flights.search')->withErrors([
-                'booking' => 'Booking has not been paid.'
-            ]);
-        }
-
-        $booking->load([
-            'flightSchedule.airline',
-            'passengers' => static fn ($query) => $query->orderBy('id'),
-            'tickets' => static fn ($query) => $query->orderBy('id'),
-        ]);
-
-        return view('bookings.success', [
-            'booking' => $booking,
-        ]);
-    }
-
     public function switchLanguage(Request $request, string $lang): RedirectResponse
     {
-
         $normalized = strtolower($lang);
         if (!in_array($normalized, ['id', 'en'], true)) {
             $normalized = 'id';

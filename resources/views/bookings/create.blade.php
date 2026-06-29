@@ -237,10 +237,8 @@
                     </a>
                     <button
                         type="submit"
-                        id="submit-passenger-btn"
                         class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-indigo-500 hover:shadow-sky-500/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                     >
-
                         {{ __('continue_to_payment') }}
                     </button>
                 </div>
