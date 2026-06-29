@@ -216,8 +216,10 @@
                                 <p class="text-2xl font-bold text-sky-300">Rp{{ number_format($totalPrice, 0, ',', '.') }}</p>
                                 <a
                                     href="{{ route('flights.show', ['flightSchedule' => $flight->id, 'origin' => $criteria['origin'], 'destination' => $criteria['destination'], 'departure_date' => $criteria['departure_date'], 'passenger_count' => $passengerCount, 'seat_class' => $selectedSeatClass, 'departure_slots' => $selectedDepartureSlots, 'arrival_slots' => $selectedArrivalSlots, 'back_to_results' => request()->fullUrl()]) }}"
+                                    id="select-flight-{{ $flight->id }}"
                                     class="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition hover:from-emerald-400 hover:to-sky-500 hover:shadow-emerald-500/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                                 >
+
                                     <span>{{ __('view_details') }}</span>
                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />

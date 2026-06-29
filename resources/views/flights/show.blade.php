@@ -210,8 +210,10 @@
                             </div>
                             <a
                                 href="{{ $seatClassCard['bookingUrl'] }}"
+                                id="select-class-{{ $seatClassCard['value'] }}"
                                 class="inline-flex items-center justify-center rounded-xl {{ $seatClassCard['selected'] ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/20 hover:from-sky-400 hover:to-indigo-500' : 'border border-white/10 bg-white/5 text-slate-200 hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-white' }} px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
                             >
+
                                 {{ $seatClassCard['selected'] ? __('continue_to_payment') : __('choose_this_class') }}
                             </a>
                         </div>
