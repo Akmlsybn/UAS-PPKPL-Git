@@ -127,8 +127,13 @@ class BookingController extends Controller
             ])->withInput();
         }
 
+        $allowedBookings = $request->session()->get('allowed_bookings', []);
+        $allowedBookings[] = (int) $booking->id;
+        $request->session()->put('allowed_bookings', array_unique($allowedBookings));
+
         return redirect()
             ->route('bookings.payment', [
+
                 'flightSchedule' => $flightSchedule->id,
                 'booking_id' => $booking->id,
                 'seat_class' => $validated['seat_class'],
@@ -241,7 +246,12 @@ class BookingController extends Controller
             ])->withInput();
         }
 
+        $allowedBookings = $request->session()->get('allowed_bookings', []);
+        $allowedBookings[] = (int) $bookingId;
+        $request->session()->put('allowed_bookings', array_unique($allowedBookings));
+
         $booking = \App\Models\Booking::with([
+
             'flightSchedule.airline',
             'passengers' => static fn ($query) => $query->orderBy('id'),
             'tickets' => static fn ($query) => $query->orderBy('id'),
@@ -279,10 +289,15 @@ class BookingController extends Controller
     {
         $this->applyLocale($request);
 
-        // Ensure booking is paid and belongs to user (in real app, add auth check)
+        // Ensure booking is paid and belongs to user (Insecure Direct Object Reference (IDOR) prevention)
+        $allowedBookings = $request->session()->get('allowed_bookings', []);
         if ($booking->status !== 'paid') {
             abort(403, 'Booking not paid');
         }
+        if (!in_array((int) $booking->id, $allowedBookings, true)) {
+            abort(403, 'Unauthorized access to this e-ticket.');
+        }
+
 
         $booking->load([
             'flightSchedule.airline',
