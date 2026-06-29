@@ -25,4 +25,13 @@ Route::post('/bookings/confirm-payment', [BookingController::class, 'confirmPaym
 Route::get('/bookings/{booking}/download-eticket', [BookingController::class, 'downloadEticket'])
 	->whereNumber('booking')
 	->name('bookings.download-eticket');
+Route::get('/bookings/{booking}/reschedule', [BookingController::class, 'showRescheduleForm'])
+	->whereNumber('booking')
+	->name('bookings.reschedule');
+Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])
+	->whereNumber('booking');
+Route::get('/bookings/{booking}/success', [BookingController::class, 'success'])
+	->whereNumber('booking')
+	->name('bookings.success');
 Route::post('/bahasa/{lang}', [BookingController::class, 'switchLanguage'])->name('language.switch');
+

@@ -94,4 +94,23 @@ interface BookingRepositoryInterface
      * @return bool
      */
     public function updateBookingStatus(int $bookingId, string $status, ?string $paymentMethod = null): bool;
+
+    /**
+     * Reschedule booking secara atomik dalam database transaction.
+     */
+    public function rescheduleBookingInTransaction(
+        Booking $booking,
+        int $newFlightScheduleId,
+        float $newPrice,
+        string $seatClass,
+        int $passengerCount,
+        array $newSeatNumbers
+    ): Booking;
+
+    /**
+     * Dapatkan alternatif jadwal penerbangan untuk reschedule.
+     */
+    public function getAlternativeFlightSchedulesForBooking(Booking $booking): \Illuminate\Support\Collection;
 }
+
+

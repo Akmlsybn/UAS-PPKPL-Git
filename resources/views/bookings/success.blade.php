@@ -138,6 +138,24 @@
             >
                 {{ __('book_another_flight') }}
             </a>
+            
+            @php
+                $departureDateTime = \Illuminate\Support\Carbon::parse(
+                    $booking->flightSchedule->departure_date->toDateString() . ' ' . $booking->flightSchedule->departure_time
+                );
+                $canReschedule = $booking->status === 'paid' && now()->lessThan($departureDateTime);
+            @endphp
+            @if ($canReschedule)
+                <a
+                    href="{{ route('bookings.reschedule', ['booking' => $booking->id]) }}"
+                    id="reschedule-btn"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-600/20 transition hover:bg-orange-500 hover:shadow-orange-500/35"
+                >
+                    Reschedule Flight
+                </a>
+            @endif
+
+
             <a
                 href="{{ route('flights.search', [], false) }}"
                 class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-indigo-500 hover:shadow-sky-500/35"
@@ -146,4 +164,5 @@
             </a>
         </div>
     </div>
+
 @endsection

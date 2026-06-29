@@ -293,4 +293,97 @@ class BookingService
             }
         }
     }
+
+    /**
+     * Reschedule booking ke jadwal penerbangan baru.
+     */
+    public function rescheduleBooking(int $bookingId, int $newFlightScheduleId): Booking
+    {
+        $booking = $this->bookingRepository->getBookingWithRelations($bookingId);
+        if (!$booking) {
+            throw new \Exception('Booking tidak ditemukan');
+        }
+
+        if ($booking->status !== 'paid') {
+            throw new \Exception('Hanya booking yang telah dibayar yang dapat di-reschedule');
+        }
+
+        if (!$booking->flightSchedule) {
+            throw new \Exception('Jadwal penerbangan lama tidak ditemukan');
+        }
+
+        // Pastikan jadwal lama belum berangkat
+        $departureDateTime = \Illuminate\Support\Carbon::parse(
+            $booking->flightSchedule->departure_date->toDateString() . ' ' . $booking->flightSchedule->departure_time
+        );
+        if (now()->greaterThanOrEqualTo($departureDateTime)) {
+            throw new \Exception('Tidak dapat melakukan reschedule karena penerbangan asli sudah berangkat atau terlewat');
+        }
+
+        $seatClass = optional($booking->passengers->first())->seat_class ?? 'economy';
+        $passengerCount = (int) $booking->total_passengers;
+
+        // Cek ketersediaan kursi di jadwal baru
+        if (!$this->bookingRepository->checkSeatAvailability($newFlightScheduleId, $seatClass, $passengerCount)) {
+            throw new \Exception("Maaf, kursi {$seatClass} tidak tersedia untuk {$passengerCount} penumpang di penerbangan baru.");
+        }
+
+        // Hitung total harga baru
+        $newPrice = $this->calculateTotalPriceForSchedule($newFlightScheduleId, $seatClass, $passengerCount, $booking->ancillary_services ?? []);
+
+        // Buat nomor kursi baru
+        $newSeatNumbers = [];
+        for ($i = 0; $i < $passengerCount; $i++) {
+            $newSeatNumbers[] = $this->assignSeatNumber($seatClass);
+        }
+
+        return $this->bookingRepository->rescheduleBookingInTransaction(
+            $booking,
+            $newFlightScheduleId,
+            $newPrice,
+            $seatClass,
+            $passengerCount,
+            $newSeatNumbers
+        );
+    }
+
+    /**
+     * Hitung total harga booking berdasarkan flight, seat class, dan layanan tambahan.
+     */
+    private function calculateTotalPriceForSchedule(int $flightScheduleId, string $seatClass, int $passengerCount, array $ancillaryServices): float
+    {
+        $seatClassDetails = $this->bookingRepository->getSeatClassDetails($flightScheduleId, $seatClass);
+        if (!$seatClassDetails) {
+            throw new \Exception('Seat class tidak ditemukan untuk penerbangan ini');
+        }
+
+        $basePrice = (float) $seatClassDetails->class_price * $passengerCount;
+
+        $ancillaryPrice = 0;
+        foreach ($ancillaryServices as $service) {
+            $ancillaryPrice += match ($service) {
+                'travel_insurance' => 50000,
+                'extra_baggage' => 100000,
+                'seat_selection' => 25000,
+                'upgrade_lounge' => 75000,
+                default => 0,
+            };
+        }
+
+        return $basePrice + $ancillaryPrice;
+    }
+
+    /**
+     * Dapatkan alternatif jadwal penerbangan untuk reschedule.
+     */
+    public function getAlternativeSchedulesForBooking(int $bookingId): \Illuminate\Support\Collection
+    {
+        $booking = $this->bookingRepository->getBookingWithRelations($bookingId);
+        if (!$booking) {
+            return collect();
+        }
+        return $this->bookingRepository->getAlternativeFlightSchedulesForBooking($booking);
+    }
 }
+
+
