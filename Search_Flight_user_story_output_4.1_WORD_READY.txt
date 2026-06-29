@@ -1,0 +1,143 @@
+4.1 Simulasi Path Coverage dengan Cyclomatic Complexity pada Fungsi createBooking()
+
+Objek Analisis
+Fungsi yang dianalisis adalah createBooking(array $data): Booking pada file app/Services/BookingService.php.
+Tujuan analisis ini adalah menentukan jumlah jalur independen minimum (basis path) dan menyusun simulasi pengujian path coverage.
+
+Alur Keputusan pada Fungsi createBooking()
+1) Validasi input melalui validateBookingData($data).
+2) Hitung passengerCount dari data passengers.
+3) Decision D1: jika passengerCount <= 0, maka lempar InvalidArgumentException.
+4) Decision D2: jika checkSeatAvailability(...) bernilai false, maka lempar Exception kursi tidak tersedia.
+5) Jika lolos D1 dan D2, sistem menghasilkan booking code, menghitung total harga, lalu menyimpan booking.
+
+Perhitungan Cyclomatic Complexity
+Rumus yang digunakan adalah V(G) = D + 1, dengan D sebagai jumlah node keputusan.
+Pada fungsi createBooking() terdapat 2 keputusan utama:
+- D1: passengerCount <= 0
+- D2: !checkSeatAvailability(...)
+Sehingga:
+V(G) = 2 + 1 = 3
+
+Artinya, terdapat 3 jalur independen yang perlu dipertimbangkan dalam basis path testing.
+
+Basis Path (Jalur Independen)
+Path P1:
+Start -> validasi -> hitung penumpang -> D1 = TRUE -> throw InvalidArgumentException -> End
+
+Path P2:
+Start -> validasi -> hitung penumpang -> D1 = FALSE -> cek seat -> D2 = TRUE -> throw Exception (kursi tidak tersedia) -> End
+
+Path P3:
+Start -> validasi -> hitung penumpang -> D1 = FALSE -> cek seat -> D2 = FALSE -> generate booking code -> hitung harga -> simpan booking -> End
+
+Catatan Kelayakan Path
+Berdasarkan implementasi saat ini, validateBookingData() sudah memastikan passengers tidak kosong.
+Akibatnya, path P1 secara praktis tidak tercapai (infeasible) pada alur eksekusi normal karena kegagalan terjadi lebih awal pada tahap validasi.
+Dengan demikian:
+- Feasible path: P2 dan P3
+- Infeasible path: P1 (tetap dicatat sebagai hasil analisis struktur kode)
+
+Simulasi Test Case Path Coverage
+
+ID      : TC-P1
+Path    : P1
+Data Uji: passengers = []
+Expected Result: Secara teoritis menuju D1, namun aktual gagal lebih awal di validateBookingData() dengan InvalidArgumentException
+Status  : Infeasible (normal flow)
+
+ID      : TC-P2
+Path    : P2
+Data Uji: passengers valid (>= 1), checkSeatAvailability = false
+Expected Result: Throw Exception dengan pesan kursi tidak tersedia
+Status  : Feasible
+
+ID      : TC-P3
+Path    : P3
+Data Uji: passengers valid (>= 1), checkSeatAvailability = true, seat class valid
+Expected Result: Return objek Booking berhasil dibuat
+Status  : Feasible
+
+Ringkasan Coverage
+- Basis path dari Cyclomatic Complexity: 3 path
+- Path feasible yang dapat dieksekusi normal: 2 path (P2 dan P3)
+- Capaian path coverage feasible: 100% (2 dari 2 path feasible)
+
+Kesimpulan
+Berdasarkan analisis cyclomatic complexity pada fungsi createBooking(), diperoleh V(G) = 3 dengan 3 basis path. Dari ketiga path tersebut, 2 path feasible berhasil disimulasikan (P2 dan P3), sehingga path coverage untuk jalur feasible mencapai 100%. Satu path (P1) teridentifikasi infeasible pada alur normal karena telah ditangani lebih awal oleh validateBookingData().
+
+Lampiran (opsional saat dikumpulkan)
+- Potongan kode fungsi createBooking()
+- Bukti hasil eksekusi uji (screenshot/log)
+- Diagram alur kontrol (control flow graph sederhana)
+
+Lampiran A - Potongan Kode Fungsi createBooking()
+Sumber: app/Services/BookingService.php
+
+public function createBooking(array $data): Booking
+{
+	// Validasi input
+	$this->validateBookingData($data);
+
+	// Ekstrak data
+	$flightScheduleId = (int) $data['flight_schedule_id'];
+	$passengersData = $data['passengers'] ?? [];
+	$passengerCount = count($passengersData);
+
+	// Pengecekan ketersediaan kursi
+	if ($passengerCount <= 0) {
+		throw new \InvalidArgumentException('Minimal harus ada 1 penumpang');
+	}
+
+	// Ambil seat class dari penumpang pertama
+	$seatClass = $passengersData[0]['seat_class'] ?? 'economy';
+
+	// Cek ketersediaan kursi
+	if (!$this->bookingRepository->checkSeatAvailability($flightScheduleId, $seatClass, $passengerCount)) {
+		throw new \Exception(
+			"Maaf, kursi {$seatClass} tidak tersedia untuk {$passengerCount} penumpang "
+			. "di penerbangan ini. Silakan pilih penerbangan atau kelas kursi lain."
+		);
+	}
+
+	// Generate booking code
+	$bookingCode = $this->generateBookingCode();
+
+	// Hitung total harga
+	$totalPrice = $this->calculateTotalPrice($data);
+
+	// Persiapan data booking
+	$bookingData = [
+		'flight_schedule_id' => $flightScheduleId,
+		'booking_code' => $bookingCode,
+		'customer_email' => $data['customer_email'] ?? null,
+		'total_passengers' => $passengerCount,
+		'ancillary_services' => $data['ancillary_services'] ?? [],
+		'status' => 'pending',
+		'payment_expires_at' => now()->addMinutes(30),
+		'total_price' => $totalPrice,
+	];
+
+	// Buat booking + passengers secara atomik (dalam satu transaction)
+	return $this->bookingRepository->createBookingWithPassengers($bookingData, $passengersData);
+}
+
+Lampiran B - Hasil Eksekusi Uji (Path Coverage)
+Perintah uji:
+vendor/bin/phpunit --filter BookingServiceCreateBookingTest
+
+Ringkasan output:
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+
+Runtime: PHP 8.4.3
+Configuration: .../phpunit.xml
+...
+
+Time: 00:08.341, Memory: 30.00 MB
+
+OK (3 tests, 6 assertions)
+
+Interpretasi hasil:
+1) TC-P2 (seat tidak tersedia) berhasil menghasilkan Exception sesuai ekspektasi.
+2) TC-P3 (jalur sukses) berhasil mengembalikan objek Booking.
+3) Skenario passengers kosong tervalidasi gagal pada tahap validasi awal.
